@@ -14,12 +14,13 @@ from .constants import BLACK, BLACK_NAME, BOARD_SIZE, WHITE, WHITE_NAME
 
 class LocalGame:
     def __init__(self, mode: str = "pvp", human_color: int = BLACK,
-                 ai=None) -> None:
+                 ai=None, player1_color: int = BLACK) -> None:
         if mode not in ("pvp", "pve"):
             raise ValueError("mode 只能是 'pvp' 或 'pve'")
         self.mode = mode
         self.human_color = human_color
         self.ai = ai
+        self.player1_color = player1_color
         self.reset()
 
     # ------------------------------------------------------------------ 状态
@@ -93,11 +94,34 @@ class LocalGame:
         return (y, x)
 
     # ------------------------------------------------------------------ 文案
+    def roles_text(self) -> str:
+        if self.mode == "pve":
+            you = "黑" if self.human_color == BLACK else "白"
+            ai = "白" if self.human_color == BLACK else "黑"
+            return f"你：{you}　·　AI：{ai}"
+        p1 = "黑" if self.player1_color == BLACK else "白"
+        p2 = "白" if self.player1_color == BLACK else "黑"
+        return f"玩家1：{p1}　·　玩家2：{p2}"
+
     def status_text(self) -> str:
         if self.winner == 0:
             return "和棋"
         if self.winner is not None:
             return "黑方获胜" if self.winner == BLACK else "白方获胜"
         if self.mode == "pve":
-            return "轮到你落子（黑）" if self.current_player == self.human_color else "AI 思考中…"
-        return "黑方落子" if self.current_player == BLACK else "白方落子"
+            mine = "黑" if self.human_color == BLACK else "白"
+            if self.current_player == self.human_color:
+                return f"轮到你落子（{mine}）"
+            return "AI 思考中…"
+        who = "玩家1" if self.current_player == self.player1_color else "玩家2"
+        color = "黑" if self.current_player == BLACK else "白"
+        return f"{who} 落子（{color}）"
+
+    def winner_text(self) -> str:
+        if self.winner is None:
+            return ""
+        if self.winner == 0:
+            return "和棋"
+        if self.mode == "pve":
+            return "你赢了！" if self.winner == self.human_color else "AI 赢了"
+        return "玩家1 获胜！" if self.winner == self.player1_color else "玩家2 获胜！"

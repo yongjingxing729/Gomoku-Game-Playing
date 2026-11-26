@@ -73,3 +73,34 @@ def test_pve_undo_two_moves():
     assert g.undo()
     assert g.move_count == 0
     assert g.human_turn
+
+
+def test_pve_human_white():
+    ai = FakeAI((7, 7))
+    g = LocalGame("pve", human_color=WHITE, ai=ai)
+    assert not g.human_turn
+    assert g.roles_text() == "你：白　·　AI：黑"
+    assert g.status_text() == "AI 思考中…"
+    move = g.ai_move()
+    assert move == (7, 7)
+    assert g.board.get(7, 7) == BLACK
+    assert g.current_player == WHITE
+    assert g.human_turn
+
+
+def test_pvp_player1_white():
+    g = LocalGame("pvp", player1_color=WHITE)
+    assert g.roles_text() == "玩家1：白　·　玩家2：黑"
+    assert g.status_text() == "玩家2 落子（黑）"
+    g.place(7, 7)
+    assert g.status_text() == "玩家1 落子（白）"
+
+
+def test_winner_text():
+    g = LocalGame("pvp", player1_color=WHITE)  # 玩家2执黑先手
+    for c in range(5):
+        g.place(7, c)          # 玩家2（黑）
+        if c < 4:
+            g.place(0, c)      # 玩家1（白）
+    assert g.winner == BLACK
+    assert g.winner_text() == "玩家2 获胜！"

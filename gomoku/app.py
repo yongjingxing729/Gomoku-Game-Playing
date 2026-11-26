@@ -66,26 +66,68 @@ class GomokuApp:
 
         btns = tk.Frame(frame, bg=BG)
         btns.pack(pady=48)
-        tk.Button(btns, text="人机对弈", command=lambda: self.start_game("pve"),
+        tk.Button(btns, text="人机对弈", command=lambda: self.show_color_choice("pve"),
                   font=("Microsoft YaHei", 16), width=12, height=2,
                   bg="#8b5e3c", fg="white", activebackground="#6f4a2f",
                   activeforeground="white", relief="flat", cursor="hand2").pack(side="left", padx=16)
-        tk.Button(btns, text="真人对战", command=lambda: self.start_game("pvp"),
+        tk.Button(btns, text="真人对战", command=lambda: self.show_color_choice("pvp"),
                   font=("Microsoft YaHei", 16), width=12, height=2,
                   bg="#4a6fa5", fg="white", activebackground="#3b5a86",
                   activeforeground="white", relief="flat", cursor="hand2").pack(side="left", padx=16)
 
-        tk.Label(frame, text="人机对弈：你执黑先手；真人对战：两人轮流点击棋盘",
+        tk.Label(frame, text="人机对弈：选择执黑或执白；真人对战：选择玩家1执黑或执白",
                  font=("Microsoft YaHei", 10), bg=BG, fg="#8a7a65").pack(pady=(4, 0))
 
-    def start_game(self, mode: str) -> None:
+    def show_color_choice(self, mode: str) -> None:
+        """选择黑白子页面。"""
+        self._clear()
+        self.game = None
+        self.ai_thinking = False
+        frame = tk.Frame(self.container, bg=BG)
+        frame.pack(fill="both", expand=True)
+
+        title = "人机对弈" if mode == "pve" else "真人对战"
+        subtitle = "请选择你的执子" if mode == "pve" else "请选择玩家1的执子"
+        tk.Label(frame, text=title, font=("Microsoft YaHei", 30, "bold"),
+                 bg=BG, fg=TEXT).pack(pady=(90, 8))
+        tk.Label(frame, text=subtitle, font=("Microsoft YaHei", 13),
+                 bg=BG, fg="#7a6a55").pack(pady=(0, 28))
+
+        btns = tk.Frame(frame, bg=BG)
+        btns.pack()
+        if mode == "pve":
+            black_cmd = lambda: self.start_game("pve", human_color=BLACK)
+            white_cmd = lambda: self.start_game("pve", human_color=WHITE)
+            black_text, white_text = "我执黑（先手）", "我执白（后手）"
+        else:
+            black_cmd = lambda: self.start_game("pvp", player1_color=BLACK)
+            white_cmd = lambda: self.start_game("pvp", player1_color=WHITE)
+            black_text, white_text = "玩家1 执黑（先手）", "玩家1 执白（后手）"
+
+        tk.Button(btns, text=black_text, command=black_cmd,
+                  font=("Microsoft YaHei", 14), width=18, height=2,
+                  bg="#2b2b2b", fg="white", activebackground="#111",
+                  activeforeground="white", relief="flat", cursor="hand2").pack(side="left", padx=12)
+        tk.Button(btns, text=white_text, command=white_cmd,
+                  font=("Microsoft YaHei", 14), width=18, height=2,
+                  bg="#e8e2d6", fg="#333", activebackground="#d6cfc0",
+                  activeforeground="#333", relief="flat", cursor="hand2").pack(side="left", padx=12)
+
+        tk.Button(frame, text="返回", command=self.show_start,
+                  font=("Microsoft YaHei", 11), width=10,
+                  bg="#a08060", fg="white", relief="flat",
+                  cursor="hand2").pack(pady=36)
+
+    def start_game(self, mode: str, human_color: int = BLACK,
+                   player1_color: int = BLACK) -> None:
         if mode == "pve" and self.ai is None:
             try:
                 self.ai = self._load_ai()
             except Exception as exc:  # 模型缺失/依赖缺失
                 messagebox.showerror("无法加载 AI", f"{exc}\n\n请确认 models/current.npz 存在，且已安装 numpy。")
                 return
-        self.game = LocalGame(mode=mode, human_color=BLACK, ai=self.ai)
+        self.game = LocalGame(mode=mode, human_color=human_color, ai=self.ai,
+                              player1_color=player1_color)
         self._show_game()
 
     def _load_ai(self):
@@ -117,7 +159,11 @@ class GomokuApp:
 
         mode_text = "人机对弈" if self.game.mode == "pve" else "真人对战"
         tk.Label(side, text=mode_text, font=("Microsoft YaHei", 18, "bold"),
-                 bg=BG, fg=TEXT).pack(anchor="w", pady=(4, 12))
+                 bg=BG, fg=TEXT).pack(anchor="w", pady=(4, 6))
+        self.roles_var = tk.StringVar()
+        tk.Label(side, textvariable=self.roles_var, font=("Microsoft YaHei", 11),
+                 bg=BG, fg="#7a6a55").pack(anchor="w", pady=(0, 10))
+        self.roles_var.set(self.game.roles_text())
 
         tk.Label(side, textvariable=self.status_var, font=("Microsoft YaHei", 14),
                  bg=BG, fg="#5a4632", wraplength=260, justify="left").pack(anchor="w")
@@ -203,6 +249,8 @@ class GomokuApp:
         if self.game.undo():
             self._redraw()
             self._refresh()
+            if self.game.mode == "pve" and not self.game.human_turn:
+                self._ai_turn()
 
     def _refresh(self) -> None:
         if self.game is None:
@@ -213,13 +261,7 @@ class GomokuApp:
     def _announce(self) -> None:
         if self.game is None:
             return
-        if self.game.winner == 0:
-            text = "和棋"
-        elif self.game.mode == "pve":
-            text = "你赢了！" if self.game.winner == self.game.human_color else "AI 赢了"
-        else:
-            text = "黑方获胜！" if self.game.winner == BLACK else "白方获胜！"
-        messagebox.showinfo("对局结束", text)
+        messagebox.showinfo("对局结束", self.game.winner_text())
 
     # ------------------------------------------------------------------ 绘制
     def _px(self, row: int, col: int) -> tuple[int, int]:
@@ -291,6 +333,10 @@ def main(argv=None) -> int:
 
     app = GomokuApp(model_path=args.model)
     if args.selftest:
+        app.show_color_choice("pve")
+        app.root.update_idletasks()
+        app.show_color_choice("pvp")
+        app.root.update_idletasks()
         app.start_game("pvp")
         app.root.update_idletasks()
         app.root.destroy()
