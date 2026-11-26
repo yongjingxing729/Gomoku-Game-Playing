@@ -16,6 +16,8 @@
 
 ## 功能特性
 
+- **玩家模式**（`run_app.py`）：启动页选择「人机对弈 / 真人对战」，点击棋盘落子，
+  支持悔棋、重新开始、返回主菜单；不暴露训练入口。
 - **可视化主控**（`run_master.py`）：15×15 木纹棋盘、坐标/星位、黑白子、最后落子标记、
   五连高亮；侧栏实时显示已连接选手、积分榜、对局日志与双方剩余时间。
 - **裁判与计时**：黑先白后、连五及以上判胜、满盘判和；非法落子 / 超时 / 认输 / 断线判负。
@@ -46,9 +48,26 @@ pip install numpy
 
 ---
 
-## 快速开始
+## 快速开始（玩家）
 
-### 1) 启动可视化主控
+### 1) 启动游戏
+
+```bash
+python run_app.py
+```
+
+启动后进入主菜单，选择：
+
+- **人机对弈**：你执黑先手，点击棋盘落子，AI 自动应手；支持悔棋、重新开始、返回主菜单。
+- **真人对战**：两名玩家轮流点击棋盘。
+
+> 玩家界面**不包含自我博弈 / 模型训练**；训练入口只在命令行，面向开发者（见下文）。
+
+---
+
+## 开发者 / 赛事
+
+### 1) 可视化主控（循环赛）
 
 ```bash
 python run_master.py          # 默认 127.0.0.1:9527
@@ -100,7 +119,7 @@ python scripts/demo_tournament.py --ai 1 --greedy 1 --games-per-pair 2 \
 
 ---
 
-## 训练 AI（SFT 预训练 + RL + 复盘 + PPO）
+## 训练 AI（仅开发者 CLI）
 
 ```bash
 # 1) SFT 预训练（人类棋谱 + 知识种子 + 深度 2 搜索教师棋谱）
@@ -156,13 +175,15 @@ BACKEND=torch FILTERS=64 BLOCKS=6 GAMES=400 ITERS=20 bash scripts/train_cloud.sh
 
 ```
 Gomoku-Game-Playing/
-├── run_master.py         # 可视化主控入口
+├── run_app.py            # 玩家入口（人机对弈 / 真人对战）
+├── run_master.py         # 开发者主控（循环赛 / 观战）
 ├── run_tournament.py     # 无界面循环赛入口
 ├── gomoku/               # 主控端
 │   ├── board.py rules.py constants.py
 │   ├── protocol.py transport.py
 │   ├── server.py referee.py clock.py tournament.py
 │   ├── cli.py gui.py
+│   ├── app.py local_game.py   # 玩家界面 / 本地对局模型
 │   └── bots/             # random_bot.py greedy_bot.py
 ├── gomoku_ai/            # 强化学习 AI
 │   ├── game.py net.py mcts.py selfplay.py
@@ -178,7 +199,7 @@ Gomoku-Game-Playing/
 │   └── replay/           # 优质对局复盘（训练时生成）
 ├── notebooks/cloud_train.ipynb
 ├── scripts/              # demo_tournament.py / train_cloud.sh
-├── tests/                # 94 个单元测试
+├── tests/                # 100 个单元测试
 └── models/               # 训练产物（current.npz 已随仓库提供）
 ```
 
@@ -187,12 +208,12 @@ Gomoku-Game-Playing/
 ## 运行测试
 
 ```bash
-python -m pytest -q       # 94 passed
+python -m pytest -q       # 100 passed
 ```
 
 覆盖：棋盘/规则/协议、**计时与读秒**、网络前向与**数值梯度校验（含 KL）**、
-MCTS、自对弈、SFT 预训练、复盘库、PPO、过程奖励、搜索教师、Socket 服务、
-裁判（五连/非法/超时/认输）、循环赛积分。
+MCTS、自对弈、SFT 预训练、复盘库、PPO、过程奖励、搜索教师、**本地对局（人机/真人）**、
+Socket 服务、裁判（五连/非法/超时/认输）、循环赛积分。
 
 ---
 

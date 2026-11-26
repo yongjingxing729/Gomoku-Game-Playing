@@ -37,6 +37,8 @@
 | `gomoku/clock.py` | `ChessClock`：主时 + 每步上限 + 读秒，超时判定 |
 | `gomoku/tournament.py` | `RoundRobin` 赛程 + `TournamentManager` 执行与积分 |
 | `gomoku/gui.py` | `MasterGUI`：Tkinter 棋盘 + 侧栏 + 后台 server + 轮询刷新 |
+| `gomoku/app.py` | 玩家界面：启动页选择「人机 / 真人」，点击棋盘对弈 |
+| `gomoku/local_game.py` | 本地对局模型（人机/真人共用，不依赖 Tk，单测覆盖） |
 | `gomoku/cli.py` | 无界面辅助（spawn bot、打印积分榜） |
 | `gomoku/bots/` | 基准机器人（随机、贪心），用于测试与演示 |
 
