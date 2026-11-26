@@ -1,0 +1,6 @@
+# 主控系统（gomoku）与基准机器人只用 Python 标准库。
+# 强化学习 AI（gomoku_ai）默认后端需要 NumPy：
+numpy>=1.24
+
+# 可选：云端 GPU 训练/推理（--backend torch）
+# pip install torch

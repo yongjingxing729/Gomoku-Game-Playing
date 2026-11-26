@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# 测试与缓存
+.pytest_cache/
+pytest-cache-files-*/
+
+# 训练产物：只提交当前模型与预训练模型，逐轮快照不提交
+models/*
+!models/current.npz
+!models/pretrained.npz
+models_smoke/
+
+# 复盘/缓存（训练时生成）
+data/replay/
+data/*.npz
+
+# 临时/实验
+_scratch/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# 系统
+Thumbs.db
+.DS_Store
