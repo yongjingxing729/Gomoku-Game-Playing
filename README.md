@@ -9,7 +9,8 @@
    默认纯 NumPy 实现，可选 PyTorch/GPU 后端，通过 Socket 接入主控与其他选手对战。
 
 > 协议 [`docs/PROTOCOL.md`](docs/PROTOCOL.md) · AI 设计 [`docs/AI.md`](docs/AI.md) ·
-> 架构 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · GitHub 调研 [`docs/RESEARCH.md`](docs/RESEARCH.md) ·
+> 架构 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · **Socket 代码讲解** [`docs/CODE_WALKTHROUGH.md`](docs/CODE_WALKTHROUGH.md) ·
+> GitHub 调研 [`docs/RESEARCH.md`](docs/RESEARCH.md) ·
 > 云端训练 [`docs/CLOUD_TRAINING.md`](docs/CLOUD_TRAINING.md) · 训练实验记录 [`docs/TRAINING_LOG.md`](docs/TRAINING_LOG.md)
 
 ---
