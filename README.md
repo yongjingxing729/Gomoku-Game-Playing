@@ -33,6 +33,10 @@
 - **PPO + 过程奖励**：on-policy PPO（clip + GAE）叠加势函数过程奖励，进一步优化策略。
 - **对弈引擎**：默认 `search`（神经先验可选 + 深度 2 搜索 + 过程奖励评估，稳定压制贪心），
   可切 `mcts`（纯神经网络 + MCTS）。
+- **主控内置 AI**：主控启动时自动把 `models/current.npz` 注册为本地选手，
+  与外部 Socket 选手一起参加循环赛（`--no-builtin-ai` 可关闭）。
+- **棋谱归档 / 后训练**：赛事与玩家对局自动写入 `data/games/*.jsonl`，
+  `pretrain` / `train` 会自动把它们纳入训练集。
 - **基准机器人**：随机、贪心两种，便于测试与演示。
 
 ---
@@ -78,17 +82,17 @@ python run_master.py          # 默认 127.0.0.1:9527
 在界面右侧点击「生成随机 bot」「生成贪心 bot」各一次（或多次），待选手列表出现后点击
 「开始循环赛」，即可观看对局与积分榜实时更新。设置区可改主时/每步上限/读秒。
 
-### 2) 让强化学习 AI 参赛
+### 2) 外部选手通过 Socket 参赛
 
-需要一份训练好的模型（仓库已带 `models/current.npz`）。另开终端：
+主控启动时已经自动加入「内置 AI」，可直接和它打；如果要让**别人写的 AI** 接入，
+对方在另一台机器（或本机另一个终端）运行：
 
 ```bash
-python -m gomoku_ai client --name AlphaGomoku --model models/current.npz --engine search
+python -m gomoku_ai client --host <主控IP> --port 9527 --name 对手AI
 ```
 
-它会自动连接 `127.0.0.1:9527` 并向主控注册；在主控中点「开始循环赛」即可与其他选手对战。
-AI 会读主控下发的 `your_budget_ms`，不会超过每步 3 分钟 / 读秒 20 秒的限制。
-默认 `search` 引擎对贪心机器人实测 **19/20**、Socket 正式对局 **2/2**。
+也可以接入任意语言的选手，只要实现 `docs/PROTOCOL.md` 的 `hello` / `turn` / `move`。
+主控会把所有已连接选手（含内置 AI）一起排进循环赛。
 
 ### 3) 无界面循环赛（脚本化）
 
@@ -118,6 +122,33 @@ python scripts/demo_tournament.py --ai 1 --greedy 1 --games-per-pair 2 \
 计时窗口为「主控发出 `turn` → 收到 `move`」。`start` 消息里的 `time_control`
 字段为权威值，`turn` 里的 `your_budget_ms` 给出本步允许上限；详见
 [`docs/PROTOCOL.md`](docs/PROTOCOL.md) §4.1。
+
+---
+
+## 对局棋谱与后训练
+
+每局结束会自动归档：
+
+| 来源 | 文件 |
+|------|------|
+| 循环赛（内置 AI / Socket 选手） | `data/games/tournament.jsonl` |
+| 玩家界面（人机 / 真人） | `data/games/human.jsonl` |
+
+格式与 `gomoku_ai.human_data` 兼容：
+
+```json
+{"moves":[[7,7],[7,8]],"winner":"B","black":"内置AI","white":"张三","reason":"five","source":"tournament","time":1796897535}
+```
+
+训练时 `build_pretrain_dataset` 会扫描 `data/human/` 与 `data/games/`，直接把这些棋谱
+纳入 SFT / 后续 PPO：
+
+```bash
+python -m gomoku_ai pretrain --filters 16 --blocks 2 --epochs 8 \
+    --knowledge-games 0 --out models/pretrained.npz
+```
+
+`data/games/` 默认在 `.gitignore` 中（属于本地训练数据，不随仓库提交）。
 
 ---
 
@@ -185,6 +216,7 @@ Gomoku-Game-Playing/
 │   ├── protocol.py transport.py
 │   ├── server.py referee.py clock.py tournament.py
 │   ├── cli.py gui.py
+│   ├── game_store.py local_player.py  # 棋谱归档 / 主控内置 AI
 │   ├── app.py local_game.py   # 玩家界面 / 本地对局模型
 │   └── bots/             # random_bot.py greedy_bot.py
 ├── gomoku_ai/            # 强化学习 AI
@@ -197,11 +229,12 @@ Gomoku-Game-Playing/
 ├── docs/                 # 协议 / 架构 / AI / 调研 / 云端训练 / 训练记录
 ├── data/
 │   ├── human/            # 人类棋谱（SGF/JSONL），含 README
+│   ├── games/            # 对局归档（循环赛 / 玩家对局，gitignore）
 │   ├── search_teacher.jsonl  # 深度 2 搜索教师生成的强棋谱缓存
 │   └── replay/           # 优质对局复盘（训练时生成）
 ├── notebooks/cloud_train.ipynb
 ├── scripts/              # demo_tournament.py / train_cloud.sh
-├── tests/                # 103 个单元测试
+├── tests/                # 109 个单元测试
 └── models/               # 训练产物（current.npz 已随仓库提供）
 ```
 
@@ -210,7 +243,7 @@ Gomoku-Game-Playing/
 ## 运行测试
 
 ```bash
-python -m pytest -q       # 103 passed
+python -m pytest -q       # 109 passed
 ```
 
 覆盖：棋盘/规则/协议、**计时与读秒**、网络前向与**数值梯度校验（含 KL）**、

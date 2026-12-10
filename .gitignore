@@ -18,6 +18,7 @@ models_smoke/
 
 # 复盘/缓存（训练时生成）
 data/replay/
+data/games/
 data/*.npz
 
 # 临时/实验

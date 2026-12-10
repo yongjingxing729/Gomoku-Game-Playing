@@ -10,6 +10,7 @@ from __future__ import annotations
 import subprocess
 import sys
 import tkinter as tk
+from pathlib import Path
 from tkinter import messagebox, ttk
 from typing import Any, Dict, List, Optional
 
@@ -26,6 +27,7 @@ from .constants import (
     EMPTY,
     WHITE,
 )
+from .game_store import GameStore
 from .server import GomokuServer
 from .tournament import TournamentManager
 
@@ -45,6 +47,9 @@ class MasterGUI:
         self.tournament: Optional[TournamentManager] = None
         self.bot_procs: List[subprocess.Popen] = []
         self._bot_counter = 0
+        self.record_store = GameStore(
+            str(Path(__file__).resolve().parents[1] / "data" / "games" / "tournament.jsonl")
+        )
 
         # 当前展示的棋盘状态
         self.board = Board()
@@ -62,6 +67,7 @@ class MasterGUI:
             self.server.start()
             self.port = self.server.port
             self._log(f"server 监听 {self.host}:{self.port}")
+            self._add_builtin_ai()
 
         self.root.after(50, self._poll)
 
@@ -322,6 +328,7 @@ class MasterGUI:
                 self.port = self.server.port
                 self.port_var.set(str(self.port))
                 self._log(f"server 重启于 {self.host}:{self.port}")
+                self._add_builtin_ai()
         except (ValueError, OSError) as e:
             messagebox.showerror("错误", f"端口设置失败: {e}")
             return
@@ -347,6 +354,23 @@ class MasterGUI:
             byo_yomi_ms = DEFAULT_BYO_YOMI_MS
         return main_ms, max_move_ms, byo_yomi_ms
 
+    def _add_builtin_ai(self) -> None:
+        """把主控内置 AI 注册为选手（与 Socket 选手一起参加循环赛）。"""
+        try:
+            from gomoku_ai.config import Config
+            from gomoku_ai.player import GomokuAI
+
+            model = Path(__file__).resolve().parents[1] / "models" / "current.npz"
+            if not model.exists():
+                raise FileNotFoundError(str(model))
+            cfg = Config()
+            cfg.play_engine = "search"
+            ai = GomokuAI(str(model), cfg)
+            pid = self.server.add_local_player("内置AI", ai, think_ms=2000)
+            self._log(f"内置 AI 已加入：{pid}")
+        except Exception as exc:
+            self._log(f"内置 AI 加载失败：{exc}")
+
     def _start_tournament(self) -> None:
         players = [p["player_id"] for p in self.server.get_players()]
         if len(players) < 2:
@@ -359,6 +383,7 @@ class MasterGUI:
             main_time_ms=main_ms,
             max_move_time_ms=max_move_ms,
             byo_yomi_ms=byo_yomi_ms,
+            record_store=self.record_store,
         )
         self.status_var.set("循环赛运行中")
         self.clock_var.set("")

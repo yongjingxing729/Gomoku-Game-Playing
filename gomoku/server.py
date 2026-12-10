@@ -20,6 +20,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from . import protocol, transport
 from .constants import DEFAULT_HOST, DEFAULT_PORT
+from .local_player import LocalAIPlayer
 
 # 断线哨兵：投递到收件箱后，recv 返回 None 视为断线。
 _DISCONNECTED = object()
@@ -38,6 +39,7 @@ class GomokuServer:
         self._accept_thread: Optional[threading.Thread] = None
         self._lock = threading.Lock()  # 保护 _players 与 _next_id
         self._players: Dict[str, "_Player"] = {}
+        self._locals: Dict[str, LocalAIPlayer] = {}
         self._next_id = 1
         self._events: "queue.Queue[Event]" = queue.Queue()
         self._callbacks: List[Callable[[str, Dict[str, Any]], None]] = []
@@ -85,8 +87,32 @@ class GomokuServer:
         # 复制选手表，逐个断开（_disconnect 会改表，故复制）。
         with self._lock:
             players = list(self._players.values())
+            locals_ = list(self._locals.values())
+            self._locals.clear()
         for p in players:
             self._disconnect(p)
+        for p in locals_:
+            p.close()
+
+    # ------------------------------------------------------------------ 内置选手
+    def add_local_player(self, name: str, ai, think_ms: int = 2000) -> str:
+        """把一个“主控内置 AI”注册成选手，返回 player_id。
+
+        它不走真实 Socket，但 `send/recv/is_connected/player_name` 的接口与外部
+        选手完全一致，因此可以直接参加 `MatchReferee` / 循环赛。
+        """
+        with self._lock:
+            player_id = f"p{self._next_id}"
+            self._next_id += 1
+        player = LocalAIPlayer(player_id, name, ai, think_ms)
+        with self._lock:
+            self._locals[player_id] = player
+        self._emit(
+            "player_connected",
+            {"player_id": player_id, "name": name, "author": "builtin", "version": "local"},
+        )
+        self._emit("log", f"内置 AI {name} ({player_id}) 已加入")
+        return player_id
 
     # ------------------------------------------------------------------ accept / reader
     def _accept_loop(self) -> None:
@@ -206,6 +232,13 @@ class GomokuServer:
 
     def send(self, player_id: str, msg: Dict[str, Any]) -> None:
         """向指定选手发送消息；选手不在线时抛 ConnectionError。"""
+        with self._lock:
+            local = self._locals.get(player_id)
+        if local is not None:
+            if not local.is_connected():
+                raise ConnectionError(f"选手 {player_id} 未连接")
+            local.send(msg)
+            return
         player = self._get_player(player_id)
         if player is None:
             raise ConnectionError(f"选手 {player_id} 未连接")
@@ -217,6 +250,10 @@ class GomokuServer:
 
     def recv(self, player_id: str, timeout: Optional[float] = None) -> Optional[Dict[str, Any]]:
         """从指定选手收件箱取一条消息；超时或断线返回 None。"""
+        with self._lock:
+            local = self._locals.get(player_id)
+        if local is not None:
+            return local.recv(timeout)
         player = self._get_player(player_id)
         if player is None:
             return None
@@ -229,20 +266,33 @@ class GomokuServer:
         return msg
 
     def is_connected(self, player_id: str) -> bool:
+        with self._lock:
+            local = self._locals.get(player_id)
+        if local is not None:
+            return local.is_connected()
         return self._get_player(player_id) is not None
 
     def player_name(self, player_id: str) -> str:
+        with self._lock:
+            local = self._locals.get(player_id)
+        if local is not None:
+            return local.name
         player = self._get_player(player_id)
         return player.name if player is not None else player_id
 
     # ------------------------------------------------------------------ 选手列表
     def get_players(self) -> List[Dict[str, str]]:
-        """返回已注册选手的静态信息快照。"""
+        """返回已注册选手（含内置 AI）的静态信息快照。"""
         with self._lock:
-            return [
+            rows = [
                 {"player_id": p.player_id, "name": p.name, "author": p.author, "version": p.version}
                 for p in self._players.values()
             ]
+            rows += [
+                {"player_id": p.player_id, "name": p.name, "author": "builtin", "version": "local"}
+                for p in self._locals.values()
+            ]
+        return sorted(rows, key=lambda r: r["player_id"])
 
     # ------------------------------------------------------------------ 事件
     def on_event(self, cb: Callable[[str, Dict[str, Any]], None]) -> None:

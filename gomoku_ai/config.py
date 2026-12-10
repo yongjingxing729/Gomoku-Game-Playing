@@ -52,6 +52,7 @@ class Config:
     pretrain_value_mix: float = 0.0  # 价值目标中过程奖励 Φ 的占比（0=z, 1=Φ）
     label_smoothing: float = 0.05
     human_data_dir: str = "data/human"
+    games_dir: str = "data/games"   # 主控对局归档（棋谱），自动纳入后训练
     pretrained_model: str = "models/pretrained.npz"
     knowledge_games: int = 48       # 规则教师生成的「下棋思路」种子局数
     search_teacher_games: int = 0   # 浅层搜索教师生成的强棋谱局数（0=关闭）

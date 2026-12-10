@@ -35,9 +35,14 @@ def build_pretrain_dataset(cfg: Config, extra_records: Optional[Sequence[GameRec
                            augment: bool = True) -> HumanDataset:
     """构建预训练数据集（人类棋谱 + 知识种子）。"""
     records: List[GameRecord] = []
-    human_dir = cfg.human_data_dir
-    if os.path.isdir(human_dir):
-        for path in sorted(glob.glob(os.path.join(human_dir, "**", "*"), recursive=True)):
+    seen = set()
+    for base in (cfg.human_data_dir, getattr(cfg, "games_dir", "data/games")):
+        if not os.path.isdir(base):
+            continue
+        for path in sorted(glob.glob(os.path.join(base, "**", "*"), recursive=True)):
+            if path in seen:
+                continue
+            seen.add(path)
             low = path.lower()
             try:
                 if low.endswith(".jsonl") or low.endswith(".json"):

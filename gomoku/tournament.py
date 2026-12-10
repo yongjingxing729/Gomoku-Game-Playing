@@ -73,10 +73,13 @@ class TournamentManager:
         main_time_ms: Optional[int] = None,
         max_move_time_ms: Optional[int] = None,
         byo_yomi_ms: int = DEFAULT_BYO_YOMI_MS,
+        record_store: Any = None,
     ) -> None:
         self.server = server
         self.players = list(players) if players else []
         self.games_per_pair = games_per_pair
+        # 棋谱归档：传入 GameStore 后，每局结束自动落盘，供后训练使用。
+        self.record_store = record_store
 
         # ---- 新旧时限参数兼容映射 ----
         if max_move_time_ms is None:
@@ -226,6 +229,17 @@ class TournamentManager:
             self.standings[loser]["score"] += SCORE_LOSS
             self._add_h2h(result.winner_id, loser, SCORE_WIN)
             self._add_h2h(loser, result.winner_id, SCORE_LOSS)
+
+        if self.record_store is not None and result.move_count > 0:
+            try:
+                self.record_store.add_match(
+                    result,
+                    black_name=self.server.player_name(result.black_id),
+                    white_name=self.server.player_name(result.white_id),
+                    source="tournament",
+                )
+            except Exception:
+                pass
 
     def _add_h2h(self, a: str, b: str, points: float) -> None:
         self._head_to_head.setdefault(a, {})[b] = self._head_to_head[a].get(b, 0.0) + points

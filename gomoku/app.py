@@ -11,6 +11,7 @@ from pathlib import Path
 from tkinter import messagebox
 
 from .constants import BLACK, BLACK_NAME, BOARD_SIZE, WHITE, WHITE_NAME
+from .game_store import GameStore
 from .local_game import LocalGame
 
 BG = "#f3ead8"
@@ -41,6 +42,7 @@ class GomokuApp:
         self.game: LocalGame | None = None
         self.ai = None
         self.ai_thinking = False
+        self._saved = False
         self.canvas: tk.Canvas | None = None
         self.status_var = tk.StringVar()
         self.info_var = tk.StringVar()
@@ -128,6 +130,7 @@ class GomokuApp:
                 return
         self.game = LocalGame(mode=mode, human_color=human_color, ai=self.ai,
                               player1_color=player1_color)
+        self._saved = False
         self._show_game()
 
     def _load_ai(self):
@@ -237,6 +240,7 @@ class GomokuApp:
         if self.game is None:
             return
         self.game.reset()
+        self._saved = False
         self.ai_thinking = False
         self._redraw()
         self._refresh()
@@ -261,7 +265,33 @@ class GomokuApp:
     def _announce(self) -> None:
         if self.game is None:
             return
+        self._save_record()
         messagebox.showinfo("对局结束", self.game.winner_text())
+
+    def _save_record(self) -> None:
+        """把本局棋谱追加到 data/games/human.jsonl，供后训练使用。"""
+        if self._saved or self.game is None or not self.game.is_over:
+            return
+        self._saved = True
+        try:
+            moves = [[c, r] for r, c, _ in self.game.board.history]
+            if self.game.winner == 0:
+                winner = "draw"
+            elif self.game.winner == BLACK:
+                winner = "B"
+            else:
+                winner = "W"
+            if self.game.mode == "pve":
+                black = "你" if self.game.human_color == BLACK else "内置AI"
+                white = "内置AI" if black == "你" else "你"
+            else:
+                black = "玩家1" if self.game.player1_color == BLACK else "玩家2"
+                white = "玩家2" if black == "玩家1" else "玩家1"
+            GameStore(str(Path(__file__).resolve().parents[1] / "data" / "games" / "human.jsonl")).add(
+                moves, winner, black=black, white=white, source=self.game.mode
+            )
+        except Exception:
+            pass
 
     # ------------------------------------------------------------------ 绘制
     def _px(self, row: int, col: int) -> tuple[int, int]:

@@ -19,6 +19,7 @@ def _tiny_cfg() -> Config:
     cfg.label_smoothing = 0.05
     cfg.knowledge_games = 0
     cfg.human_data_dir = os.path.join(os.path.dirname(__file__), "_tmp_human")
+    cfg.games_dir = os.path.join(os.path.dirname(__file__), "_tmp_games")
     cfg.data_dir = os.path.join(os.path.dirname(__file__), "_tmp_data")
     return cfg
 
@@ -54,6 +55,23 @@ def test_build_pretrain_dataset_from_jsonl():
                 os.remove(p)
         if os.path.isdir(cfg.human_data_dir) and not os.listdir(cfg.human_data_dir):
             os.rmdir(cfg.human_data_dir)
+        if os.path.isdir(cfg.data_dir) and not os.listdir(cfg.data_dir):
+            os.rmdir(cfg.data_dir)
+
+
+def test_build_pretrain_dataset_includes_games_dir():
+    cfg = _tiny_cfg()
+    os.makedirs(cfg.games_dir, exist_ok=True)
+    path = os.path.join(cfg.games_dir, "game.jsonl")
+    rec = GameRecord([7 * 15 + 7, 7 * 15 + 8], 1)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(json.dumps(rec.to_dict(15), ensure_ascii=False) + "\n")
+    try:
+        ds = build_pretrain_dataset(cfg)
+        assert len(ds) > 0
+    finally:
+        import shutil
+        shutil.rmtree(cfg.games_dir, ignore_errors=True)
         if os.path.isdir(cfg.data_dir) and not os.listdir(cfg.data_dir):
             os.rmdir(cfg.data_dir)
 

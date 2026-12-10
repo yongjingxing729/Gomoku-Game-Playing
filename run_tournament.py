@@ -21,6 +21,7 @@ from gomoku.constants import (
     DEFAULT_MAX_MOVE_TIME_MS,
     DEFAULT_PORT,
 )
+from gomoku.game_store import GameStore
 from gomoku.server import GomokuServer
 from gomoku.tournament import TournamentManager
 
@@ -52,6 +53,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--games-per-pair", type=int, default=DEFAULT_GAMES_PER_PAIR)
     parser.add_argument("--spawn-random", type=int, default=0, metavar="N")
     parser.add_argument("--spawn-greedy", type=int, default=0, metavar="N")
+    parser.add_argument("--no-builtin-ai", action="store_true",
+                        help="不加入主控内置 AI（默认会加入）")
     parser.add_argument("--wait-secs", type=float, default=30.0)
     args = parser.parse_args(argv)
 
@@ -86,12 +89,27 @@ def main(argv: list[str] | None = None) -> int:
 
     procs = []
     try:
+        builtin_added = False
+        if not args.no_builtin_ai:
+            try:
+                from gomoku_ai.config import Config
+                from gomoku_ai.player import GomokuAI
+
+                cfg = Config()
+                cfg.play_engine = "search"
+                ai = GomokuAI("models/current.npz", cfg)
+                server.add_local_player("内置AI", ai, think_ms=2000)
+                builtin_added = True
+                print("[server] 已加入主控内置 AI")
+            except Exception as exc:
+                print(f"[warn] 内置 AI 加载失败（{exc}），仅使用外部选手")
+
         for i in range(args.spawn_random):
             procs.append(spawn_bot("random", f"Random-{i + 1}", args.host, port))
         for i in range(args.spawn_greedy):
             procs.append(spawn_bot("greedy", f"Greedy-{i + 1}", args.host, port))
 
-        expected = args.spawn_random + args.spawn_greedy
+        expected = args.spawn_random + args.spawn_greedy + (1 if builtin_added else 0)
         deadline = time.monotonic() + args.wait_secs
         players = server.get_players()
         while len(players) < expected and time.monotonic() < deadline:
@@ -115,6 +133,7 @@ def main(argv: list[str] | None = None) -> int:
             main_time_ms=main_ms,
             max_move_time_ms=max_move_ms,
             byo_yomi_ms=byo_ms,
+            record_store=GameStore(),
         )
         manager.run()
 

@@ -29,6 +29,7 @@ from gomoku.constants import (
     DEFAULT_MAX_MOVE_TIME_MS,
     DEFAULT_PORT,
 )
+from gomoku.game_store import GameStore
 from gomoku.server import GomokuServer
 from gomoku.tournament import TournamentManager
 
@@ -130,6 +131,7 @@ def main(argv=None) -> int:
             main_time_ms=main_ms,
             max_move_time_ms=max_move_ms,
             byo_yomi_ms=byo_ms,
+            record_store=GameStore(),
         )
         manager.run()
 
