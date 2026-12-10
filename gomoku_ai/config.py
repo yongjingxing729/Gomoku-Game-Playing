@@ -94,6 +94,27 @@ class Config:
     ppo_max_grad_norm: float = 0.5
     ppo_max_rounds: int = 0         # 0=不限（受时间预算约束）
 
+    # ---- 后训练：质量奖励 + Expert Iteration + 棋谱自学习 ----
+    posttrain_mcts_playouts: int = 30
+    posttrain_games_per_round: int = 200
+    posttrain_epochs: int = 2
+    posttrain_batch: int = 512
+    posttrain_lr: float = 3e-4
+    posttrain_workers: int = 1
+    posttrain_eval_every: int = 3
+    posttrain_eval_games: int = 8
+    posttrain_eval_playouts: int = 80
+    posttrain_target_win: float = 0.9
+    posttrain_extra_rounds: int = 20
+    posttrain_time_budget_sec: float = 7200.0
+    posttrain_max_rounds: int = 0
+    # 质量优先奖励权重（见 gomoku_ai/reward.py）
+    reward_w_quality: float = 0.5
+    reward_w_value_gain: float = 0.5
+    reward_w_potential: float = 0.05
+    reward_w_regret: float = 0.3
+    reward_w_terminal: float = 0.5
+
     # ---- 落子时间（对弈客户端用，秒）----
     think_time_ms: int = 2000
 

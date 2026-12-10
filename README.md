@@ -10,6 +10,7 @@
 
 > 协议 [`docs/PROTOCOL.md`](docs/PROTOCOL.md) · AI 设计 [`docs/AI.md`](docs/AI.md) ·
 > 架构 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · **Socket 代码讲解** [`docs/CODE_WALKTHROUGH.md`](docs/CODE_WALKTHROUGH.md) ·
+> **后训练/质量奖励** [`docs/POSTTRAINING.md`](docs/POSTTRAINING.md) ·
 > GitHub 调研 [`docs/RESEARCH.md`](docs/RESEARCH.md) ·
 > 云端训练 [`docs/CLOUD_TRAINING.md`](docs/CLOUD_TRAINING.md) · 训练实验记录 [`docs/TRAINING_LOG.md`](docs/TRAINING_LOG.md)
 
@@ -172,7 +173,14 @@ python -m gomoku_ai ppo --filters 16 --blocks 2 --games-per-round 200 \
     --time-budget-sec 1200 --eval-every 4 --eval-games 4 --eval-playouts 60 \
     --play-engine mcts --model-dir models/ppo_run
 
-# 4) 快速演示档（小模型、少模拟）
+# 4) 后训练：质量奖励 + Expert Iteration + 棋谱自学习（模型能力增强的重点）
+python -m gomoku_ai posttrain --resume models/current.npz \
+    --filters 16 --blocks 2 --mcts-playouts 30 \
+    --games-per-round 200 --epochs 2 --batch 512 \
+    --pretrain-epochs 8 --kl-beta 0.02 \
+    --time-budget-sec 7200 --model-dir models/posttrain
+
+# 5) 快速演示档（小模型、少模拟）
 python -m gomoku_ai train --quick
 ```
 
@@ -223,6 +231,7 @@ Gomoku-Game-Playing/
 │   ├── game.py net.py mcts.py selfplay.py
 │   ├── human_data.py knowledge.py search_teacher.py
 │   ├── sft.py replay.py ppo.py process_reward.py
+│   ├── reward.py posttrain.py         # 质量奖励 / 后训练管线
 │   ├── net_torch.py net_factory.py
 │   ├── train.py evaluate.py player.py client.py
 │   └── config.py __main__.py
@@ -234,7 +243,7 @@ Gomoku-Game-Playing/
 │   └── replay/           # 优质对局复盘（训练时生成）
 ├── notebooks/cloud_train.ipynb
 ├── scripts/              # demo_tournament.py / train_cloud.sh
-├── tests/                # 109 个单元测试
+├── tests/                # 115 个单元测试
 └── models/               # 训练产物（current.npz 已随仓库提供）
 ```
 
@@ -243,7 +252,7 @@ Gomoku-Game-Playing/
 ## 运行测试
 
 ```bash
-python -m pytest -q       # 109 passed
+python -m pytest -q       # 115 passed
 ```
 
 覆盖：棋盘/规则/协议、**计时与读秒**、网络前向与**数值梯度校验（含 KL）**、

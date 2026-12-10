@@ -143,6 +143,42 @@ class MCTS:
                 break
         return self._probs_from_root(temperature, return_probs)
 
+    def get_action_info(self, state: GameState, temperature: float = 1e-3
+                        ) -> Tuple[int, Optional[np.ndarray], Optional[np.ndarray]]:
+        """返回 (move, visit_probs, q_values)。
+
+        供“过程监督 / 质量奖励”使用：visit_probs 是 MCTS 访问分布（强策略目标），
+        q_values 是每个动作的期望价值（从当前行棋方视角，可直接度量“这步棋好不好”）。
+        """
+        n2 = state.n * state.n
+        self.n_actions = n2
+        if state.game_end() != 0:
+            return -1, None, None
+        for _ in range(self.n_playout):
+            st = state.copy()
+            self._simulate(st, self.root)
+
+        moves = list(self.root.children.keys())
+        visits = np.array([self.root.children[m].N for m in moves], dtype=np.float64)
+        qs = np.array([self.root.children[m].Q for m in moves], dtype=np.float64)
+        act_probs = np.zeros(n2, dtype=np.float64)
+        q_values = np.zeros(n2, dtype=np.float64)
+        q_values[moves] = qs
+
+        if not moves:
+            return -1, None, None
+        if temperature < 1e-2:
+            best = moves[int(np.argmax(visits))]
+            act_probs[best] = 1.0
+            return best, act_probs, q_values
+        logits = np.log(visits + 1e-10) / temperature
+        logits -= logits.max()
+        e = np.exp(logits)
+        v = e / e.sum()
+        act_probs[moves] = v
+        chosen = moves[int(np.random.choice(len(moves), p=v))]
+        return chosen, act_probs, q_values
+
 
 class MCTSPlayer:
     """包装 MCTS 供对弈/自对弈使用；每次 get_action 重建树（简单可靠）。"""
@@ -163,3 +199,8 @@ class MCTSPlayer:
                           return_probs: bool = False) -> Tuple[int, Optional[np.ndarray]]:
         mcts = MCTS(self.net, self.c_puct, self.n_playout, value_fn=self.value_fn)
         return mcts.get_action_budget(state, temperature, time_ms, return_probs)
+
+    def get_action_info(self, state: GameState, temperature: float = 1e-3
+                        ) -> Tuple[int, Optional[np.ndarray], Optional[np.ndarray]]:
+        mcts = MCTS(self.net, self.c_puct, self.n_playout, value_fn=self.value_fn)
+        return mcts.get_action_info(state, temperature)

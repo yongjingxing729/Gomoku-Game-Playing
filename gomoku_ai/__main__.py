@@ -234,6 +234,79 @@ def cmd_ppo(args) -> int:
     return 0
 
 
+def _posttrain_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="gomoku_ai posttrain")
+    p.add_argument("--filters", type=int, default=16)
+    p.add_argument("--blocks", type=int, default=2)
+    p.add_argument("--mcts-playouts", type=int, default=30)
+    p.add_argument("--games-per-round", type=int, default=200)
+    p.add_argument("--workers", type=int, default=1)
+    p.add_argument("--epochs", type=int, default=2)
+    p.add_argument("--batch", type=int, default=512)
+    p.add_argument("--lr", type=float, default=3e-4)
+    p.add_argument("--time-budget-sec", type=float, default=7200.0)
+    p.add_argument("--max-rounds", type=int, default=0)
+    p.add_argument("--eval-every", type=int, default=3)
+    p.add_argument("--eval-games", type=int, default=8)
+    p.add_argument("--eval-playouts", type=int, default=80)
+    p.add_argument("--target-win", type=float, default=0.9)
+    p.add_argument("--extra-rounds", type=int, default=20)
+    p.add_argument("--pretrain-epochs", type=int, default=8)
+    p.add_argument("--knowledge-games", type=int, default=0)
+    p.add_argument("--search-teacher-games", type=int, default=0)
+    p.add_argument("--no-pretrain-augment", action="store_true")
+    p.add_argument("--kl-beta", type=float, default=0.02)
+    p.add_argument("--w-quality", type=float, default=0.5)
+    p.add_argument("--w-value-gain", type=float, default=0.5)
+    p.add_argument("--w-potential", type=float, default=0.05)
+    p.add_argument("--w-regret", type=float, default=0.3)
+    p.add_argument("--w-terminal", type=float, default=0.5)
+    p.add_argument("--model-dir", default="models/posttrain")
+    p.add_argument("--games-dir", default="data/games", help="自学习棋谱归档目录")
+    p.add_argument("--resume", default="")
+    p.add_argument("--backend", choices=["numpy", "torch"], default="numpy")
+    return p
+
+
+def cmd_posttrain(args) -> int:
+    from .net_factory import load_net, make_net
+    from .posttrain import PostTrainer
+
+    cfg = Config()
+    cfg.filters = args.filters
+    cfg.res_blocks = args.blocks
+    cfg.posttrain_mcts_playouts = args.mcts_playouts
+    cfg.posttrain_games_per_round = args.games_per_round
+    cfg.posttrain_workers = args.workers
+    cfg.posttrain_epochs = args.epochs
+    cfg.posttrain_batch = args.batch
+    cfg.posttrain_lr = args.lr
+    cfg.posttrain_eval_every = args.eval_every
+    cfg.posttrain_eval_games = args.eval_games
+    cfg.posttrain_eval_playouts = args.eval_playouts
+    cfg.posttrain_target_win = args.target_win
+    cfg.posttrain_extra_rounds = args.extra_rounds
+    cfg.posttrain_max_rounds = args.max_rounds
+    cfg.pretrain_epochs = args.pretrain_epochs
+    cfg.knowledge_games = args.knowledge_games
+    cfg.search_teacher_games = args.search_teacher_games
+    cfg.pretrain_augment = not args.no_pretrain_augment
+    cfg.kl_beta = args.kl_beta
+    cfg.reward_w_quality = args.w_quality
+    cfg.reward_w_value_gain = args.w_value_gain
+    cfg.reward_w_potential = args.w_potential
+    cfg.reward_w_regret = args.w_regret
+    cfg.reward_w_terminal = args.w_terminal
+    cfg.model_dir = args.model_dir
+    cfg.games_dir = args.games_dir
+    cfg.backend = args.backend
+
+    net = (load_net(args.resume, cfg, backend=args.backend) if args.resume
+           else make_net(cfg, backend=args.backend))
+    PostTrainer(cfg, net, time_budget_sec=args.time_budget_sec).run()
+    return 0
+
+
 def _selftest_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="gomoku_ai selftest")
     p.add_argument("--backend", choices=["numpy", "torch"], default="numpy")
@@ -291,6 +364,8 @@ def main(argv=None) -> int:
         return cmd_evaluate(_evaluate_parser().parse_args(rest))
     if cmd == "ppo":
         return cmd_ppo(_ppo_parser().parse_args(rest))
+    if cmd == "posttrain":
+        return cmd_posttrain(_posttrain_parser().parse_args(rest))
     if cmd == "selftest":
         return cmd_selftest(_selftest_parser().parse_args(rest))
     # 未识别子命令 → 按客户端参数处理
